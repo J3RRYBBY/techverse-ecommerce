@@ -14,7 +14,12 @@ use Illuminate\Validation\ValidationException;
 
 class ProductController extends Controller
 {
-    // Product list
+    /*
+    |--------------------------------------------------------------------------
+    | Product List
+    |--------------------------------------------------------------------------
+    */
+
     public function list()
     {
         $products = Product::with('category')->latest()->get();
@@ -24,7 +29,12 @@ class ProductController extends Controller
         return view('admin.product.list', compact('products', 'productCount'));
     }
 
-    // Product create page
+    /*
+    |--------------------------------------------------------------------------
+    | Create Page
+    |--------------------------------------------------------------------------
+    */
+
     public function createPage()
     {
         $categories = Category::query()
@@ -35,305 +45,307 @@ class ProductController extends Controller
         return view('admin.product.create', compact('categories'));
     }
 
-    // Product create
+    /*
+    |--------------------------------------------------------------------------
+    | Create Product
+    |--------------------------------------------------------------------------
+    */
+
     public function create(Request $request, CloudinaryService $cloudinary)
     {
-        $this->validateProductCreate($request);
+        $category = Category::findOrFail($request->input('categoryId'));
 
-        DB::transaction(function () use ($request, $cloudinary) {
+        $validated = $this->validateProduct($request, $category->name, false);
+
+        DB::transaction(function () use ($request, $validated, $category, $cloudinary) {
+            // Create product
             $product = Product::create([
-                'name' => $request->title,
-                'description' => $request->description,
-                'category_id' => $request->categoryId,
+                'name' => $validated['title'],
+                'description' => $validated['description'],
+                'category_id' => $category->id,
             ]);
 
-            foreach ($request->variants as $variantData) {
-                $variant = ProductVariant::create([
-                    'product_id' => $product->id,
-                    'capacity' => $variantData['capacity'],
-                    'color' => $variantData['color'],
-                    'price' => $variantData['price'],
-                    'stock' => $variantData['stock'],
-                ]);
+            // Create variants
+            foreach ($validated['variants'] as $index => $variantData) {
+                $attributes = $this->prepareVariantData($variantData, $category->name);
 
-                $this->storeVariantImages($variant, $variantData['images'] ?? [], $cloudinary);
+                $variant = $product->variants()->create($attributes);
+
+                // Upload variant images
+                $images = $request->file("variants.{$index}.images", []);
+
+                $this->storeVariantImages($variant, $images ?? [], $cloudinary);
             }
         });
 
-        return redirect()->route('product#list')->with('success', 'Product created successfully!');
+        return to_route('product#list')->with('success', 'Product created successfully!');
     }
 
-    // Product edit page
+    /*
+    |--------------------------------------------------------------------------
+    | Edit Page
+    |--------------------------------------------------------------------------
+    */
+
     public function edit(int $id)
     {
         $product = Product::with('variants.images')->findOrFail($id);
 
-        $categories = Category::orderBy('created_at', 'desc')->get();
+        $categories = Category::query()->orderBy('created_at', 'desc')->get();
 
         return view('admin.product.edit', compact('product', 'categories'));
     }
 
-    // Product update
+    /*
+    |--------------------------------------------------------------------------
+    | Update Product
+    |--------------------------------------------------------------------------
+    */
     public function update(Request $request, int $id, CloudinaryService $cloudinary)
     {
-        $this->validateProductUpdate($request);
+        $category = Category::findOrFail($request->input('categoryId'));
 
-        $product = Product::findOrFail($id);
+        $validated = $this->validateProduct($request, $category->name, true);
 
-        /*
-        |--------------------------------------------------------------------------
-        | Update product
-        |--------------------------------------------------------------------------
-        */
+        $product = Product::with('variants.images')->findOrFail($id);
 
-        $product->update([
-            'name' => $request->title,
-            'description' => $request->description,
-            'category_id' => $request->categoryId,
-        ]);
+        $imagesToDelete = [];
 
-        /*
-        |--------------------------------------------------------------------------
-        | Update variants
-        |--------------------------------------------------------------------------
-        */
+        DB::transaction(function () use ($request, $validated, $category, $product, $cloudinary, &$imagesToDelete) {
+            $product->update([
+                'name' => $validated['title'],
+                'description' => $validated['description'],
+                'category_id' => $category->id,
+            ]);
 
-        foreach ($request->variants as $index => $variantData) {
-            /*
-            |--------------------------------------------------------------------------
-            | Existing variant
-            |--------------------------------------------------------------------------
-            */
+            $submittedVariantIds = [];
 
-            if (!empty($variantData['id'])) {
-                $variant = ProductVariant::query()
-                    ->where('id', $variantData['id'])
-                    ->where('product_id', $product->id)
-                    ->firstOrFail();
+            foreach ($validated['variants'] as $index => $variantData) {
+                $attributes = $this->prepareVariantData($variantData, $category->name);
 
-                $variant->update([
-                    'capacity' => $variantData['capacity'],
-                    'color' => $variantData['color'],
-                    'price' => $variantData['price'],
-                    'stock' => $variantData['stock'],
-                ]);
-            }
-            /*
-            |--------------------------------------------------------------------------
-            | New variant
-            |--------------------------------------------------------------------------
-            */ else {
-                $variant = $product->variants()->create([
-                    'capacity' => $variantData['capacity'],
-                    'color' => $variantData['color'],
-                    'price' => $variantData['price'],
-                    'stock' => $variantData['stock'],
-                ]);
-            }
+                if (!empty($variantData['id'])) {
+                    $variant = $product->variants()->where('id', $variantData['id'])->firstOrFail();
 
-            /*
-            |--------------------------------------------------------------------------
-            | Delete selected images from Cloudinary
-            |--------------------------------------------------------------------------
-            */
-
-            $deleteImages = $variantData['deleteImages'] ?? [];
-
-            if (!is_array($deleteImages)) {
-                $deleteImages = [$deleteImages];
-            }
-
-            foreach ($deleteImages as $imageId) {
-                $oldImage = ProductImage::query()
-                    ->where('id', $imageId)
-                    ->where('product_variant_id', $variant->id)
-                    ->first();
-
-                if (!$oldImage) {
-                    continue;
+                    $variant->update($attributes);
+                } else {
+                    $variant = $product->variants()->create($attributes);
                 }
 
-                /*
-                |--------------------------------------------------------------------------
-                | Delete image from Cloudinary
-                |--------------------------------------------------------------------------
-                */
+                $submittedVariantIds[] = $variant->id;
 
-                if ($oldImage->image_public_id) {
-                    $cloudinary->delete($oldImage->image_public_id);
+                // Delete selected existing images
+                foreach ($variantData['deleteImages'] ?? [] as $imageId) {
+                    $image = $variant->images()->where('id', $imageId)->first();
+
+                    if (!$image) {
+                        throw ValidationException::withMessages([
+                            "variants.{$index}.deleteImages" => 'Invalid image selected for deletion.',
+                        ]);
+                    }
+
+                    if ($image->image_public_id) {
+                        $imagesToDelete[] = $image->image_public_id;
+                    }
+
+                    $image->delete();
                 }
 
-                /*
-                |--------------------------------------------------------------------------
-                | Delete database record
-                |--------------------------------------------------------------------------
-                */
+                // Upload new images to the correct variant
+                $files = $request->file("variants.{$index}.images", []);
 
-                $oldImage->delete();
+                foreach ($files ?? [] as $file) {
+                    if (!$file->isValid()) {
+                        continue;
+                    }
+
+                    $uploaded = $cloudinary->upload($file, 'techverse/products');
+
+                    $variant->images()->create([
+                        'image' => $uploaded['url'],
+                        'image_public_id' => $uploaded['public_id'],
+                    ]);
+                }
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | Upload new images to Cloudinary
-            |--------------------------------------------------------------------------
-            */
+            // Delete variants removed from the form
+            $removedVariants = $product->variants()->whereNotIn('id', $submittedVariantIds)->with('images')->get();
 
-            $files = $request->file("variants.{$index}.images", []);
+            foreach ($removedVariants as $removedVariant) {
+                foreach ($removedVariant->images as $image) {
+                    if ($image->image_public_id) {
+                        $imagesToDelete[] = $image->image_public_id;
+                    }
 
-            foreach ($files as $file) {
-                if (!$file->isValid()) {
-                    continue;
+                    $image->delete();
                 }
 
-                $uploaded = $cloudinary->upload($file, 'techverse/products');
-
-                $variant->images()->create([
-                    'image' => $uploaded['url'],
-                    'image_public_id' => $uploaded['public_id'],
-                ]);
+                $removedVariant->delete();
             }
+        });
+
+        // Delete Cloudinary files after successful database transaction
+        foreach (array_unique($imagesToDelete) as $publicId) {
+            $cloudinary->delete($publicId);
         }
 
-        return to_route('product#list')->with('success', 'Product Updated Successfully!');
+        return to_route('product#list')->with('success', 'Product updated successfully!');
     }
 
-    // Product delete
+    /*
+    |--------------------------------------------------------------------------
+    | Delete Product
+    |--------------------------------------------------------------------------
+    */
+
     public function delete(int $id, CloudinaryService $cloudinary)
     {
-        $product = Product::query()->with('variants.images')->findOrFail($id);
+        $product = Product::with('variants.images')->findOrFail($id);
 
-        /*
-        |--------------------------------------------------------------------------
-        | Delete variants and images
-        |--------------------------------------------------------------------------
-        */
+        $imagesToDelete = [];
 
-        foreach ($product->variants as $variant) {
-            foreach ($variant->images as $image) {
-                /*
-                |--------------------------------------------------------------------------
-                | Delete image from Cloudinary
-                |--------------------------------------------------------------------------
-                */
+        DB::transaction(function () use ($product, &$imagesToDelete) {
+            foreach ($product->variants as $variant) {
+                foreach ($variant->images as $image) {
+                    if ($image->image_public_id) {
+                        $imagesToDelete[] = $image->image_public_id;
+                    }
 
-                if ($image->image_public_id) {
-                    $cloudinary->delete($image->image_public_id);
+                    $image->delete();
                 }
 
-                /*
-                |--------------------------------------------------------------------------
-                | Delete image record
-                |--------------------------------------------------------------------------
-                */
-
-                $image->delete();
+                $variant->delete();
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | Delete variant
-            |--------------------------------------------------------------------------
-            */
+            $product->delete();
+        });
 
-            $variant->delete();
+        // Delete Cloudinary images after database deletion.
+        foreach (array_unique($imagesToDelete) as $publicId) {
+            $cloudinary->delete($publicId);
         }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Delete product
-        |--------------------------------------------------------------------------
-        */
-
-        $product->delete();
 
         return to_route('product#list')->with('success', 'Product deleted successfully!');
     }
 
-    // Validation for product create
-    private function validateProductCreate(Request $request): void
+    /*
+    |--------------------------------------------------------------------------
+    | Product Validation
+    |--------------------------------------------------------------------------
+    */
+
+    private function validateProduct(Request $request, string $categoryName, bool $isUpdate): array
     {
-        $request->validate(
-            [
-                'title' => ['required', 'string', 'max:255'],
+        $rules = [
+            'title' => ['required', 'string', 'max:255'],
 
-                'description' => ['required', 'string'],
+            'description' => ['required', 'string'],
 
-                'categoryId' => ['required', 'exists:categories,id'],
+            'categoryId' => ['required', 'exists:categories,id'],
 
-                'variants' => ['required', 'array'],
+            'variants' => ['required', 'array', 'min:1'],
 
-                'variants.*.capacity' => ['required', 'string'],
+            'variants.*.attributes' => ['required', 'array'],
 
-                'variants.*.color' => ['required', 'string'],
+            'variants.*.price' => ['required', 'numeric', 'min:0'],
 
-                'variants.*.price' => ['required', 'numeric', 'min:0'],
+            'variants.*.stock' => ['required', 'integer', 'min:0'],
+        ];
 
-                'variants.*.stock' => ['required', 'integer', 'min:0'],
+        // Category-specific attributes
+        foreach ($this->getCategoryAttributes($categoryName) as $key => $label) {
+            $rules["variants.*.attributes.{$key}"] = ['required', 'string', 'max:255'];
+        }
 
-                'variants.*.images' => ['required', 'array', 'min:2'],
+        if ($isUpdate) {
+            $rules['variants.*.id'] = ['nullable', 'integer', 'exists:product_variants,id'];
 
-                'variants.*.images.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:30720'],
-            ],
-            [
-                'variants.*.capacity.required' => 'Capacity is required.',
+            $rules['variants.*.images'] = ['nullable', 'array'];
 
-                'variants.*.color.required' => 'Color is required.',
+            $rules['variants.*.images.*'] = ['image', 'mimes:jpg,jpeg,png,webp', 'max:30720'];
 
-                'variants.*.price.required' => 'Price is required.',
+            $rules['variants.*.deleteImages'] = ['nullable', 'array'];
 
-                'variants.*.stock.required' => 'Stock is required.',
+            $rules['variants.*.deleteImages.*'] = ['integer', 'exists:product_images,id'];
+        } else {
+            $rules['variants.*.images'] = ['required', 'array', 'min:2'];
 
-                'variants.*.images.required' => 'At least two image is required.',
+            $rules['variants.*.images.*'] = ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:30720'];
+        }
 
-                'variants.*.images.*.image' => 'Image Only (jpg,jpeg,png,webp)',
-            ],
-        );
+        return $request->validate($rules);
     }
 
-    // Validation for product update
-    private function validateProductUpdate(Request $request): void
+    /*
+    |--------------------------------------------------------------------------
+    | Get Category Attributes
+    |--------------------------------------------------------------------------
+    */
+
+    private function getCategoryAttributes(string $categoryName): array
     {
-        $request->validate(
-            [
-                'title' => ['required', 'string', 'max:255'],
+        $name = strtolower(trim($categoryName));
 
-                'description' => ['required', 'string'],
+        if (str_contains($name, 'iphone')) {
+            return [
+                'storage' => 'Storage',
+                'color' => 'Color',
+            ];
+        } elseif (str_contains($name, 'mac')) {
+            return [
+                'chip' => 'Chip',
+                'ram' => 'RAM',
+                'storage' => 'Storage',
+                'color' => 'Color',
+            ];
+        } elseif (str_contains($name, 'ipad')) {
+            return [
+                'storage' => 'Storage',
+                'connectivity' => 'Connectivity',
+                'color' => 'Color',
+            ];
+        }
 
-                'categoryId' => ['required', 'exists:categories,id'],
-
-                'variants' => ['required', 'array', 'min:1'],
-
-                'variants.*.id' => ['nullable', 'integer', 'exists:product_variants,id'],
-
-                'variants.*.capacity' => ['required', 'string'],
-
-                'variants.*.color' => ['required', 'string'],
-
-                'variants.*.price' => ['required', 'numeric', 'min:0'],
-
-                'variants.*.stock' => ['required', 'integer', 'min:0'],
-
-                'variants.*.images' => ['nullable', 'array'],
-
-                'variants.*.images.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:30720'],
-
-                'variants.*.deleteImages' => ['nullable', 'array'],
-
-                'variants.*.deleteImages.*' => ['integer', 'exists:product_images,id'],
-            ],
-            [
-                'variants.*.capacity.required' => 'Capacity is required.',
-
-                'variants.*.color.required' => 'Color is required.',
-
-                'variants.*.price.required' => 'Price is required.',
-
-                'variants.*.stock.required' => 'Stock is required.',
-            ],
-        );
+        // Default category
+        return [
+            'storage' => 'Storage',
+            'color' => 'Color',
+        ];
     }
 
-    // Store variant images in Cloudinary
+    /*
+    |--------------------------------------------------------------------------
+    | Prepare Variant Data
+    |--------------------------------------------------------------------------
+    */
+
+    private function prepareVariantData(array $variantData, string $categoryName): array
+    {
+        $attributes = [];
+
+        foreach ($this->getCategoryAttributes($categoryName) as $key => $label) {
+            $attributes[$key] = $variantData['attributes'][$key];
+        }
+
+        return [
+            'attributes' => $attributes,
+
+            // Legacy columns for existing storefront compatibility.
+            'capacity' => $attributes['storage'] ?? '',
+
+            'color' => $attributes['color'] ?? '',
+
+            'price' => $variantData['price'],
+
+            'stock' => $variantData['stock'],
+        ];
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Store Variant Images
+    |--------------------------------------------------------------------------
+    */
+
     private function storeVariantImages(ProductVariant $variant, array $images, CloudinaryService $cloudinary): void
     {
         foreach ($images as $image) {
@@ -341,22 +353,9 @@ class ProductController extends Controller
                 continue;
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | Upload to Cloudinary
-            |--------------------------------------------------------------------------
-            */
-
             $uploaded = $cloudinary->upload($image, 'techverse/products');
 
-            /*
-            |--------------------------------------------------------------------------
-            | Save Cloudinary information
-            |--------------------------------------------------------------------------
-            */
-
-            ProductImage::create([
-                'product_variant_id' => $variant->id,
+            $variant->images()->create([
                 'image' => $uploaded['url'],
                 'image_public_id' => $uploaded['public_id'],
             ]);

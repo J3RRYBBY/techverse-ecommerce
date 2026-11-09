@@ -5,8 +5,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const addToCartBtn = document.getElementById('addToCartBtn');
 
-    // If this page is not the product detail page, stop this script.
     if (!addToCartBtn) {
+        return;
+    }
+
+    // ============================================================
+    // PRODUCT DATA VALIDATION
+    // ============================================================
+
+    if (!window.productData || !Array.isArray(window.productData.variants)) {
+        console.error('Product data is missing or invalid.');
+
+        addToCartBtn.disabled = true;
+
         return;
     }
 
@@ -25,19 +36,115 @@ document.addEventListener('DOMContentLoaded', () => {
     let currentStock = 0;
 
     // ============================================================
+    // SELECTED ATTRIBUTES
+    // ============================================================
+
+    const selectedAttributes = window.productData.selectedAttributes || {};
+
+    window.productData.selectedAttributes = selectedAttributes;
+
+    const attributeButtons = document.querySelectorAll('.attribute-btn');
+
+    // ============================================================
+    // CHECK ATTRIBUTE MATCH
+    // ============================================================
+
+    function matchesAttributes(variant, attributes) {
+        if (!variant.attributes) {
+            return false;
+        }
+
+        return Object.entries(attributes).every(([key, value]) => {
+            return (
+                Object.prototype.hasOwnProperty.call(variant.attributes, key) &&
+                String(variant.attributes[key]) === String(value)
+            );
+        });
+    }
+
+    // ============================================================
     // GET SELECTED VARIANT
     // ============================================================
 
     function getSelectedVariant() {
-        if (!window.productData || !Array.isArray(window.productData.variants)) {
-            return null;
-        }
-
-        return window.productData.variants.find(
-            (variant) =>
-                variant.capacity === window.productData.selectedCapacity &&
-                variant.color === window.productData.selectedColor,
+        return (
+            window.productData.variants.find((variant) => {
+                return matchesAttributes(variant, selectedAttributes);
+            }) || null
         );
+    }
+
+    // ============================================================
+    // UPDATE ATTRIBUTE BUTTONS
+    // ============================================================
+
+    function updateAttributeButtons() {
+        attributeButtons.forEach((button) => {
+            const attribute = button.dataset.attribute;
+            const value = button.dataset.value;
+
+            // Check whether this option produces a valid variant
+            // while keeping the other selected attributes.
+
+            const candidateAttributes = {
+                ...selectedAttributes,
+                [attribute]: value,
+            };
+
+            const isAvailable = window.productData.variants.some((variant) => {
+                return matchesAttributes(variant, candidateAttributes);
+            });
+
+            const isSelected = String(selectedAttributes[attribute]) === String(value);
+
+            // ----------------------------------------------------
+            // Reset styles
+            // ----------------------------------------------------
+
+            button.classList.remove(
+                'bg-lime-400',
+                'border-lime-400',
+                'text-gray-900',
+                'bg-white',
+                'border-gray-200',
+                'opacity-40',
+                'cursor-not-allowed',
+            );
+
+            // ----------------------------------------------------
+            // Selected option
+            // ----------------------------------------------------
+
+            if (isSelected) {
+                button.classList.add('bg-lime-400', 'border-lime-400', 'text-gray-900');
+            } else {
+                button.classList.add('bg-white', 'border-gray-200');
+            }
+
+            // ----------------------------------------------------
+            // Unavailable option
+            // ----------------------------------------------------
+
+            button.disabled = !isAvailable;
+
+            if (!isAvailable) {
+                button.classList.add('opacity-40', 'cursor-not-allowed');
+            }
+        });
+    }
+
+    // ============================================================
+    // UPDATE SELECTED ATTRIBUTE LABELS
+    // ============================================================
+
+    function updateSelectedAttributeLabels() {
+        Object.entries(selectedAttributes).forEach(([attribute, value]) => {
+            const selectedLabel = document.getElementById(`selected-${attribute}`);
+
+            if (selectedLabel) {
+                selectedLabel.textContent = value;
+            }
+        });
     }
 
     // ============================================================
@@ -96,6 +203,18 @@ document.addEventListener('DOMContentLoaded', () => {
         const variant = getSelectedVariant();
 
         // --------------------------------------------------------
+        // Update attribute options
+        // --------------------------------------------------------
+
+        updateAttributeButtons();
+
+        // --------------------------------------------------------
+        // Update selected attribute labels
+        // --------------------------------------------------------
+
+        updateSelectedAttributeLabels();
+
+        // --------------------------------------------------------
         // No matching variant
         // --------------------------------------------------------
 
@@ -134,7 +253,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // Update stock
         // --------------------------------------------------------
 
-        currentStock = Number(variant.stock);
+        currentStock = Number(variant.stock) || 0;
 
         updateStockStatus(currentStock);
 
@@ -152,6 +271,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (previewImage && variant.images && variant.images.length > 0) {
             previewImage.src = variant.images[0];
+
+            // Find the matching thumbnail
+            const matchingThumbnailIndex = Array.from(thumbnails).findIndex(
+                (thumbnail) => thumbnail.dataset.src === variant.images[0],
+            );
+
+            if (matchingThumbnailIndex !== -1) {
+                currentImageIndex = matchingThumbnailIndex;
+
+                setActiveThumbnail(currentImageIndex);
+            }
         }
 
         // --------------------------------------------------------
@@ -182,6 +312,24 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ============================================================
+    // ATTRIBUTE SELECTION
+    // ============================================================
+
+    attributeButtons.forEach((button) => {
+        button.addEventListener('click', function () {
+            const attribute = this.dataset.attribute;
+
+            const value = this.dataset.value;
+
+            // Update selected attribute
+            selectedAttributes[attribute] = value;
+
+            // Update variant
+            updateVariant();
+        });
+    });
+
+    // ============================================================
     // INCREASE QUANTITY
     // ============================================================
 
@@ -208,98 +356,6 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     }
-
-    // ============================================================
-    // CAPACITY
-    // ============================================================
-
-    const capacityButtons = document.querySelectorAll('.capacity-btn');
-
-    capacityButtons.forEach((button) => {
-        button.addEventListener('click', function () {
-            window.productData.selectedCapacity = this.dataset.capacity;
-
-            const selectedCapacity = document.getElementById('selectedCapacity');
-
-            if (selectedCapacity) {
-                selectedCapacity.textContent = this.dataset.capacity;
-            }
-
-            // Reset all capacity buttons
-
-            capacityButtons.forEach((btn) => {
-                btn.classList.remove('bg-lime-400', 'border-lime-400', 'text-gray-900');
-
-                btn.classList.add('bg-white', 'border-gray-200');
-            });
-
-            // Active capacity
-
-            this.classList.remove('bg-white', 'border-gray-200');
-
-            this.classList.add('bg-lime-400', 'border-lime-400', 'text-gray-900');
-
-            updateVariant();
-        });
-    });
-
-    // ============================================================
-    // INITIAL SELECTED CAPACITY
-    // ============================================================
-
-    capacityButtons.forEach((button) => {
-        if (button.dataset.capacity === window.productData.selectedCapacity) {
-            button.classList.remove('bg-white', 'border-gray-200');
-
-            button.classList.add('bg-lime-400', 'border-lime-400', 'text-gray-900');
-        }
-    });
-
-    // ============================================================
-    // COLOR
-    // ============================================================
-
-    const colorButtons = document.querySelectorAll('.color-btn');
-
-    colorButtons.forEach((button) => {
-        button.addEventListener('click', function () {
-            window.productData.selectedColor = this.dataset.color;
-
-            const selectedColor = document.getElementById('selectedColor');
-
-            if (selectedColor) {
-                selectedColor.textContent = this.dataset.color;
-            }
-
-            // Reset all color buttons
-
-            colorButtons.forEach((btn) => {
-                btn.classList.remove('bg-lime-400', 'border-lime-400', 'text-gray-900');
-
-                btn.classList.add('bg-white', 'border-gray-200');
-            });
-
-            // Active color
-
-            this.classList.remove('bg-white', 'border-gray-200');
-
-            this.classList.add('bg-lime-400', 'border-lime-400', 'text-gray-900');
-
-            updateVariant();
-        });
-    });
-
-    // ============================================================
-    // INITIAL SELECTED COLOR
-    // ============================================================
-
-    colorButtons.forEach((button) => {
-        if (button.dataset.color === window.productData.selectedColor) {
-            button.classList.remove('bg-white', 'border-gray-200');
-
-            button.classList.add('bg-lime-400', 'border-lime-400', 'text-gray-900');
-        }
-    });
 
     // ============================================================
     // IMAGE GALLERY
@@ -464,11 +520,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // Selected variant
         // --------------------------------------------------------
 
-        const capacity = window.productData.selectedCapacity;
-
-        const color = window.productData.selectedColor;
-
-        const variant = window.productData.variants.find((item) => item.capacity === capacity && item.color === color);
+        const variant = getSelectedVariant();
 
         // --------------------------------------------------------
         // Invalid variant
@@ -500,7 +552,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // Stock
         // --------------------------------------------------------
 
-        if (selectedQuantity > variant.stock) {
+        if (selectedQuantity > Number(variant.stock)) {
             showCartAlert('error', 'Not enough stock.');
 
             return;

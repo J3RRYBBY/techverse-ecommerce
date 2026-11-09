@@ -4,6 +4,29 @@
     @php
         $initialVariant = $product->variants->first();
         $initialImage = $initialVariant?->images->first();
+
+        // Initial variant attributes
+        $initialAttributes = $initialVariant?->attributes ?? [];
+
+        // Attribute labels
+        $attributeLabels = [
+            'storage' => 'Storage',
+            'color' => 'Color',
+            'chip' => 'Chip',
+            'ram' => 'RAM',
+            'connectivity' => 'Connectivity',
+        ];
+
+        // Get unique available options for each attribute
+        $attributeOptions = collect($initialAttributes)->mapWithKeys(function ($value, $key) use ($product) {
+            return [
+                $key => $product->variants
+                    ->map(fn($variant) => data_get($variant->attributes, $key))
+                    ->filter(fn($value) => filled($value))
+                    ->unique()
+                    ->values(),
+            ];
+        });
     @endphp
 
     <div class="w-[92%] mx-auto mt-6 sm:w-[90%] sm:mt-8 md:w-[85%] lg:w-[80%] xl:w-[70%]">
@@ -160,7 +183,7 @@
                 {{-- =================================================
                     CAPACITY
                 ================================================== --}}
-                <div class="mb-6 sm:mb-7">
+                {{-- <div class="mb-6 sm:mb-7">
                     <div class="flex flex-wrap items-center gap-2 mb-3 sm:gap-3">
                         <p class="text-sm font-semibold">Capacity :</p>
 
@@ -180,12 +203,12 @@
                             </button>
                         @endforeach
                     </div>
-                </div>
+                </div> --}}
 
                 {{-- =================================================
                     COLOR
                 ================================================== --}}
-                <div class="mb-6 sm:mb-7">
+                {{-- <div class="mb-6 sm:mb-7">
                     <div class="flex flex-wrap items-center gap-2 mb-3 sm:gap-3">
                         <p class="text-sm font-semibold">Color :</p>
 
@@ -205,7 +228,40 @@
                             </button>
                         @endforeach
                     </div>
-                </div>
+                </div> --}}
+
+                {{-- =================================================
+                    DYNAMIC PRODUCT ATTRIBUTES
+                ================================================== --}}
+
+                @foreach ($attributeOptions as $attribute => $options)
+                    <div class="mb-6 sm:mb-7">
+                        {{-- Attribute Label --}}
+                        <div class="flex flex-wrap items-center gap-2 mb-3 sm:gap-3">
+                            <p class="text-sm font-semibold">
+                                {{ $attributeLabels[$attribute] ?? ucfirst($attribute) }} :
+                            </p>
+
+                            <span id="selected-{{ $attribute }}" class="text-sm font-medium text-gray-500">
+                                {{ data_get($initialAttributes, $attribute) }}
+                            </span>
+                        </div>
+
+                        {{-- Attribute Options --}}
+                        <div class="flex flex-wrap gap-2">
+                            @foreach ($options as $option)
+                                <button
+                                    type="button"
+                                    class="px-4 py-2 text-sm font-medium transition border border-gray-200 rounded-lg sm:px-5 sm:py-2.5 hover:border-lime-400 hover:bg-lime-50 attribute-btn"
+                                    data-attribute="{{ $attribute }}"
+                                    data-value="{{ $option }}"
+                                >
+                                    {{ $option }}
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
+                @endforeach
 
                 {{-- =================================================
                     QUANTITY + ADD TO CART
@@ -553,38 +609,30 @@
     ============================================================== --}}
     <script>
         window.productData = {
-            selectedCapacity: @json ($initialVariant->capacity),
-
-            selectedColor: @json ($initialVariant->color),
+            selectedAttributes: @json ($initialAttributes),
 
             variants: [
                 @foreach ($product->variants as $variant)
                 {
                     id: {{ $variant->id }},
 
-                    capacity: @json ($variant->capacity),
-
-                    color: @json ($variant->color),
+                    attributes: @json ($variant->attributes ?? []),
 
                     price: {{ $variant->price }},
 
                     stock: {{ $variant->stock }},
 
-                    images: [
-                        @foreach ($variant->images as $image)
-                        @json ($image->image),
-
-                        @endforeach
-                    ],
+                    images: @json ($variant->images->pluck('image')->values()),
                 },
-
                 @endforeach
             ],
         };
 
         window.cartConfig = {
             isLoggedIn: @json (Auth::check()),
+
             addToCartUrl: @json (route('user#addToCart')),
+
             loginUrl: @json (route('user#loginRedirect')),
         };
     </script>

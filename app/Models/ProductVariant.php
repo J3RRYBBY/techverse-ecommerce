@@ -6,13 +6,14 @@ use Illuminate\Database\Eloquent\Model;
 
 class ProductVariant extends Model
 {
-    protected $fillable = [
-        'product_id',
-        'capacity',
-        'color',
-        'price',
-        'stock',
-    ];
+    protected $fillable = ['product_id', 'capacity', 'color', 'attributes', 'price', 'stock'];
+
+    protected function casts(): array
+    {
+        return [
+            'attributes' => 'array',
+        ];
+    }
 
     public function product()
     {

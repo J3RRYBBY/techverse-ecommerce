@@ -1,105 +1,84 @@
-document.addEventListener("change", function (e) {
-    if (!e.target.classList.contains("image-input")) return;
+if (!window.__techverserImagePreviewInitialized) {
+    window.__techverserImagePreviewInitialized = true;
 
-    const input = e.target;
+    // Delete existing server-side images (Edit Product)
+    document.addEventListener('click', function (e) {
+        const button = e.target.closest('.remove-existing-image');
 
-    const variantRow = input.closest(".variant-row");
+        if (!button) return;
 
-    const files = Array.from(input.files);
+        const imageId = button.dataset.imageId;
+        const variantRow = button.closest('.variant-row');
 
-    files.forEach((file) => {
-        const existingImages = variantRow.querySelectorAll(
-            ".thumbnail-container img",
-        );
+        if (!variantRow) return;
 
-        const duplicate = Array.from(existingImages).some(
-            (img) =>
-                img.dataset.name === file.name && img.dataset.size == file.size,
-        );
+        const deletedImagesContainer = variantRow.querySelector('.deleted-images');
 
-        if (duplicate) {
-            return;
-        }
+        if (!deletedImagesContainer) return;
 
-        const reader = new FileReader();
+        const hiddenInput = document.createElement('input');
 
-        reader.onload = function (event) {
-            createThumbnail(event.target.result, file, variantRow);
-        };
+        hiddenInput.type = 'hidden';
+        hiddenInput.name = `variants[${variantRow.dataset.index}][deleteImages][]`;
+        hiddenInput.value = imageId;
 
-        reader.readAsDataURL(file);
+        deletedImagesContainer.appendChild(hiddenInput);
+
+        button.closest('.existing-image')?.remove();
     });
-});
+}
 
-document.addEventListener("click", function (e) {
-    const button = e.target.closest(".remove-existing-image");
+console.count('Techverser existing-image handler loaded');
 
-    if (!button) return;
+function createThumbnail(imageUrl, source, variantRow, input) {
+    const thumbnailContainer = variantRow.querySelector('.thumbnail-container');
 
-    const imageId = button.dataset.imageId;
+    if (!thumbnailContainer) return;
 
-    const variantRow = button.closest(".variant-row");
+    const wrapper = document.createElement('div');
 
-    const deletedImagesContainer = variantRow.querySelector(".deleted-images");
+    wrapper.className = 'relative flex-shrink-0 w-20 h-20';
 
-    // Create hidden input for Laravel
-    const input = document.createElement("input");
+    const img = document.createElement('img');
 
-    input.type = "hidden";
-    input.name = `variants[${variantRow.dataset.index}][deleteImages][]`;
-    input.value = imageId;
+    img.dataset.name = source.name;
+    img.dataset.size = source.size;
+    img.dataset.lastModified = source.lastModified;
+    img.src = imageUrl;
 
-    deletedImagesContainer.appendChild(input);
+    img.className = 'object-cover w-20 h-20 border rounded-lg';
 
-    // Remove image from the UI
-    button.closest(".existing-image").remove();
-});
+    const deleteBtn = document.createElement('button');
 
-function createThumbnail(imageUrl, source, variantRow) {
-    const thumbnailContainer = variantRow.querySelector(".thumbnail-container");
+    deleteBtn.type = 'button';
+    deleteBtn.className =
+        'absolute flex items-center justify-center w-5 h-5 rounded-full bg-lime-400 -top-2 -right-2 delete-image';
 
-    const wrapper = document.createElement("div");
+    deleteBtn.innerHTML = '<i class="text-[8px] fa-solid fa-x"></i>';
 
-    wrapper.className = "relative flex-shrink-0 w-20 h-20";
+    wrapper.appendChild(img);
+    wrapper.appendChild(deleteBtn);
 
-    wrapper.innerHTML = `
-
-        <img
-            data-name="${source.name}"
-            data-size="${source.size}"
-            src="${imageUrl}"
-            class="object-cover w-20 h-20 border rounded-lg"
-        />
-
-        <button
-            type="button"
-            class="absolute flex items-center justify-center w-5 h-5 bg-lime-400 rounded-full -top-2 -right-2 delete-image">
-
-            <i class="text-[8px] fa-solid fa-x"></i>
-
-        </button>
-
-    `;
-
-    const deleteBtn = wrapper.querySelector(".delete-image");
-
-    deleteBtn.addEventListener("click", () => {
-        const input = variantRow.querySelector(".image-input");
-
+    // Remove the corresponding file from input
+    deleteBtn.addEventListener('click', () => {
         const dt = new DataTransfer();
 
         Array.from(input.files).forEach((file) => {
-            if (file.name !== source.name || file.size !== source.size) {
+            const sameFile =
+                file.name === source.name && file.size === source.size && file.lastModified === source.lastModified;
+
+            if (!sameFile) {
                 dt.items.add(file);
             }
         });
 
         input.files = dt.files;
-
         wrapper.remove();
     });
 
-    const uploadBox = thumbnailContainer.querySelector(".upload-box");
+    const uploadBox = thumbnailContainer.querySelector('.upload-box');
 
     thumbnailContainer.insertBefore(wrapper, uploadBox);
 }
+
+console.count('Product image preview script loaded');

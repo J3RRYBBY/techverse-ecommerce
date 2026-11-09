@@ -1,44 +1,60 @@
-const categoryButton = document.getElementById("categoryButton");
-const categoryMenu = document.getElementById("categoryMenu");
-const selectedLabel = document.getElementById("selectedLabel");
-const categoryId = document.getElementById("category_id");
+document.addEventListener('DOMContentLoaded', () => {
+    const categoryButton = document.getElementById('categoryButton');
+    const categoryMenu = document.getElementById('categoryMenu');
+    const selectedLabel = document.getElementById('selectedLabel');
+    const categoryId = document.getElementById('category_id');
 
-// Open/Close dropdown
-if (categoryButton && categoryMenu) {
-    categoryButton.addEventListener("click", () => {
-        categoryMenu.classList.toggle("hidden");
+    if (!categoryButton || !categoryMenu || !selectedLabel || !categoryId) {
+        console.error('Category dropdown elements not found.');
+        return;
+    }
+
+    // Open / Close dropdown
+    categoryButton.addEventListener('click', (event) => {
+        event.stopPropagation();
+
+        categoryMenu.classList.toggle('hidden');
     });
-}
 
-// Select category
-document.querySelectorAll(".category-item").forEach(item => {
-    item.addEventListener("click", function () {
+    // Select category
+    categoryMenu.addEventListener('click', (event) => {
+        const item = event.target.closest('.category-item');
 
-        // Show selected name
-        selectedLabel.textContent = this.dataset.name;
+        if (!item) return;
+
+        // Update selected category
+        selectedLabel.textContent = item.dataset.name;
         selectedLabel.classList.remove('text-gray-400');
 
-        // Save selected id into hidden input
-        categoryId.value = this.dataset.id;
+        // Save category ID
+        categoryId.value = item.dataset.id;
 
-        // Close menu
-        categoryMenu.classList.add("hidden");
+        // Close dropdown
+        categoryMenu.classList.add('hidden');
+
+        // Refresh dynamic variant attributes if available
+        if (typeof refreshVariantAttributes === 'function') {
+            refreshVariantAttributes();
+        }
     });
-});
 
-window.addEventListener("DOMContentLoaded", () => {
+    // Close dropdown when clicking outside
+    document.addEventListener('click', (event) => {
+        if (!categoryButton.contains(event.target) && !categoryMenu.contains(event.target)) {
+            categoryMenu.classList.add('hidden');
+        }
+    });
 
-    if (!categoryId || !selectedLabel) return;
-
-    const oldId = document.getElementById("category_id").value;
+    // Restore old selected category
+    const oldId = categoryId.value;
 
     if (oldId) {
-        const item = document.querySelector(
-            `.category-item[data-id="${oldId}"]`
+        const selectedItem = Array.from(categoryMenu.querySelectorAll('.category-item')).find(
+            (item) => item.dataset.id === oldId,
         );
 
-        if (item) {
-            selectedLabel.textContent = item.dataset.name;
+        if (selectedItem) {
+            selectedLabel.textContent = selectedItem.dataset.name;
             selectedLabel.classList.remove('text-gray-400');
         }
     }

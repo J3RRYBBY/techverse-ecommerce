@@ -223,7 +223,7 @@
 
                         {{-- Product information --}}
                         <div class="p-4 space-y-2 text-lg sm:p-5">
-                            <p class="truncate text-black/70">{{ $product->name }}</p>
+                            <p class="text-black/70 line-clamp-2 min-h-[3rem]">{{ $product->name }}</p>
 
                             <p>{{ number_format($variant?->price ?? 0) }} MMK</p>
 

@@ -59,7 +59,7 @@ Route::middleware(['auth', 'adminMiddleware'])
 
             Route::get('/edit/{id}', [ProductController::class, 'edit'])->name('product#edit');
 
-            Route::post('/update/{id}', [ProductController::class, 'update'])->name('product#update');
+            Route::put('/update/{id}', [ProductController::class, 'update'])->name('product#update');
 
             Route::post('/delete/{id}', [ProductController::class, 'delete'])->name('product#delete');
         });
