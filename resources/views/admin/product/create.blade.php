@@ -367,11 +367,9 @@
                                     </label>
 
                                     <input
-                                        type="number"
+                                        type="text"
                                         name="variants[${index}][price]"
                                         value="${escapeHtml(variant.price ?? '')}"
-                                        min="0"
-                                        step="0.01"
                                         placeholder="Enter product price"
                                         required
                                         class="w-full px-4 py-2.5 mt-2 text-sm border rounded-lg shadow-sm focus:outline-none focus:border-lime-400 focus:ring-1 focus:ring-lime-400"
@@ -384,11 +382,9 @@
                                     </label>
 
                                     <input
-                                        type="number"
+                                        type="text"
                                         name="variants[${index}][stock]"
                                         value="${escapeHtml(variant.stock ?? '')}"
-                                        min="0"
-                                        step="1"
                                         placeholder="Enter stock quantity"
                                         required
                                         class="w-full px-4 py-2.5 mt-2 text-sm border rounded-lg shadow-sm focus:outline-none focus:border-lime-400 focus:ring-1 focus:ring-lime-400"
