@@ -274,43 +274,56 @@
 
             @empty
                 @php
-                    $hasFilters =
-                        request()->filled('category') ||
+                    $hasCategory = request()->filled('category');
+
+                    $hasOtherFilters =
                         request()->filled('rating') ||
-                        (request()->filled('min_price') && request('min_price') > 0) ||
-                        (request()->filled('max_price') && request('max_price') < $maxPrice);
+                        (request()->filled('min_price') && (float) request('min_price') > 0) ||
+                        (request()->filled('max_price') && (float) request('max_price') < (float) $maxPrice);
+
+                    $hasFilters = $hasCategory || $hasOtherFilters;
+                    $categoryOnly = $hasCategory && !$hasOtherFilters;
                 @endphp
 
                 <div class="px-4 py-12 text-center bg-gray-50 sm:px-6 sm:py-16 col-span-full">
                     <div class="flex flex-col items-center justify-center">
                         <div class="flex items-center justify-center w-16 h-16 mb-4 bg-gray-100 rounded-full">
-                            @if ($hasFilters)
+                            @if ($categoryOnly)
+                                <i class="text-xl text-gray-400 fa-solid fa-folder-open"></i>
+                            @elseif ($hasFilters)
                                 <i class="text-xl text-gray-400 fa-solid fa-filter-circle-xmark"></i>
                             @else
                                 <i class="text-xl text-gray-400 fa-solid fa-box-open"></i>
                             @endif
                         </div>
 
-                        @if ($hasFilters)
+                        @if ($categoryOnly)
+                            <h3 class="font-medium text-gray-700">No products in this category</h3>
+
+                            <p class="max-w-md px-2 mt-1 text-sm text-gray-400">There are currently no products available in this category. Explore other categories or view all products.</p>
+
+                        @elseif ($hasFilters)
                             <h3 class="font-medium text-gray-700">No matching products</h3>
 
-                            <p class="max-w-md px-2 mt-1 text-sm text-gray-400">We couldn't find any products matching your current search or filters. Try changing your filters or clearing them to see all products.</p>
+                            <p class="max-w-md px-2 mt-1 text-sm text-gray-400">We couldn't find any products matching your current filters. Try changing your filters or clearing them to see all products.</p>
 
-                            <a
-                                href="{{ route('user#productList') }}"
-                                class="inline-flex items-center gap-2 px-4 py-2 mt-5 text-sm font-medium text-gray-700 transition rounded-lg bg-lime-400 hover:bg-lime-500"
-                            >
-                                <i class="text-xs fa-solid fa-rotate-left"></i>
-                                Clear Filters
-                            </a>
                         @else
                             <h3 class="font-medium text-gray-700">No products yet</h3>
 
                             <p class="max-w-md px-2 mt-1 text-sm text-gray-400">There are no products available to display yet. Products will appear here when they are added.</p>
                         @endif
+
+                        @if ($hasFilters)
+                            <a
+                                href="{{ route('user#productList') }}"
+                                class="inline-flex items-center gap-2 px-4 py-2 mt-5 text-sm font-medium text-gray-700 transition rounded-lg bg-lime-400 hover:bg-lime-500"
+                            >
+                                <i class="text-xs fa-solid fa-rotate-left"></i>
+                                {{ $categoryOnly ? 'View All Products' : 'Clear Filters' }}
+                            </a>
+                        @endif
                     </div>
                 </div>
-
             @endforelse
         </div>
     </div>
