@@ -34,6 +34,9 @@
             method="POST"
             enctype="multipart/form-data"
             class="p-6 bg-white shadow rounded-xl"
+            data-loading-form
+            data-loading-title="Updating Payment Method..."
+            data-loading-text="Please wait while we update your payment information."
         >
             @csrf
             @method ('PUT')

@@ -83,7 +83,7 @@
                     <div class="mt-10">
                         <h2 class="text-lg">Payment Method</h2>
 
-                        <div class="grid grid-cols-2 gap-3 mt-5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-5">
+                        {{-- <div class="grid grid-cols-2 gap-3 mt-5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-5">
                             @foreach ($paymentMethods as $paymentMethod)
                                 <label
                                     class="cursor-pointer payment-method"
@@ -108,11 +108,49 @@
                                                 alt="{{ $paymentMethod->name }}"
                                             />
                                         @endif
-
-                                        {{-- <span class="text-sm"> {{ $paymentMethod->name }} </span> --}}
                                     </div>
                                 </label>
                             @endforeach
+                        </div> --}}
+
+                        <div class="grid grid-cols-2 gap-3 mt-5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-5">
+                            @forelse ($paymentMethods as $paymentMethod)
+                                <label
+                                    class="cursor-pointer payment-method"
+                                    data-payment-id="{{ $paymentMethod->id }}"
+                                    data-account-name="{{ $paymentMethod->account_name }}"
+                                    data-account-number="{{ $paymentMethod->account_number }}"
+                                >
+                                    <input
+                                        type="radio"
+                                        name="payment_method_id"
+                                        value="{{ $paymentMethod->id }}"
+                                        class="hidden"
+                                    />
+
+                                    <div
+                                        class="flex items-center justify-center gap-3 py-3 transition border rounded-lg shadow-sm payment-card"
+                                    >
+                                        @if ($paymentMethod->logo)
+                                            <img
+                                                src="{{ $paymentMethod->logo }}"
+                                                class="object-contain w-10 h-10"
+                                                alt="{{ $paymentMethod->name }}"
+                                            />
+                                        @endif
+                                    </div>
+                                </label>
+                            @empty
+                                <div
+                                    class="flex flex-col items-center justify-center p-6 text-center border border-dashed rounded-lg col-span-full bg-gray-50"
+                                >
+                                    <i class="mb-3 text-3xl text-gray-400 fa-solid fa-wallet"></i>
+
+                                    <p class="text-sm font-medium text-gray-700">No Payment Methods Available</p>
+
+                                    <p class="mt-1 text-xs text-gray-500">We're currently unable to accept online payments. Please contact our support team for assistance.</p>
+                                </div>
+                            @endforelse
                         </div>
 
                         {{-- Payment account information --}}

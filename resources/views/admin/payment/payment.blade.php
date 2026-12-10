@@ -119,7 +119,10 @@
                                         <form
                                             action="{{ route('admin#deletePayment', $payment->id) }}"
                                             method="POST"
-                                            onsubmit="return confirm('Delete this payment method?');"
+                                            class="delete-payment-form"
+                                            data-loading-form
+                                            data-loading-title="Deleting Payment Method..."
+                                            data-loading-text="Please wait while we delete this payment method."
                                         >
                                             @csrf
                                             @method ('DELETE')
@@ -171,7 +174,7 @@
                 Swal.fire({
                     icon: 'success',
                     title: 'Success',
-                    text: @json (session('success')),
+                    text: @json (session('createSuccess')),
                     confirmButtonColor: '#a3e635',
                 });
             });
@@ -184,7 +187,7 @@
                 Swal.fire({
                     icon: 'success',
                     title: 'Success',
-                    text: @json (session('success')),
+                    text: @json (session('updateSuccess')),
                     confirmButtonColor: '#a3e635',
                 });
             });
@@ -197,11 +200,44 @@
                 Swal.fire({
                     icon: 'success',
                     title: 'Success',
-                    text: @json (session('success')),
+                    text: @json (session('deleteSuccess')),
                     confirmButtonColor: '#a3e635',
                 });
             });
         </script>
     @endif
+
+    <script>
+        document.querySelectorAll('.delete-payment-form').forEach((form) => {
+            form.addEventListener('submit', function (event) {
+                // Allow submission after confirmation
+                if (this.dataset.confirmed === 'true') {
+                    return;
+                }
+
+                // Stop normal submission and loading animation
+                event.preventDefault();
+                event.stopImmediatePropagation();
+
+                const currentForm = this;
+
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Delete Payment Method?',
+                    text: 'Are you sure you want to delete this payment method?',
+                    showCancelButton: true,
+                    confirmButtonText: 'Yes, Delete',
+                    cancelButtonText: 'Cancel',
+                    confirmButtonColor: '#a3e635',
+                    cancelButtonColor: '#6b7280',
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        currentForm.dataset.confirmed = 'true';
+                        currentForm.requestSubmit();
+                    }
+                });
+            });
+        });
+    </script>
 
 @endsection
