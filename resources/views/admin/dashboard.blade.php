@@ -591,9 +591,9 @@
                         <p class="mt-1 text-xs text-gray-500">Variants</p>
                     </div>
 
-                    <div class="p-5 bg-lime-50 rounded-xl">
+                    <div class="p-5 bg-gray-50 rounded-xl">
                         <div class="flex items-center justify-between">
-                            <p class="text-sm text-lime-700">Low Stock</p>
+                            <p class="text-sm text-gray-500">Low Stock</p>
 
                             <i class="text-lime-600 fa-solid fa-box"></i>
                         </div>

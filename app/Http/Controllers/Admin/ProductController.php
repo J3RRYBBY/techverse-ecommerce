@@ -53,6 +53,18 @@ class ProductController extends Controller
 
     public function create(Request $request, CloudinaryService $cloudinary)
     {
+        // Validate category first
+        $request->validate(
+            [
+                'categoryId' => ['required', 'exists:categories,id'],
+            ],
+            [
+                'categoryId.required' => 'Please select a category.',
+                'categoryId.exists' => 'The selected category is invalid.',
+            ],
+        );
+
+        // Now find the category
         $category = Category::findOrFail($request->input('categoryId'));
 
         $validated = $this->validateProduct($request, $category->name, false);
@@ -103,6 +115,16 @@ class ProductController extends Controller
     */
     public function update(Request $request, int $id, CloudinaryService $cloudinary)
     {
+        $request->validate(
+            [
+                'categoryId' => ['required', 'exists:categories,id'],
+            ],
+            [
+                'categoryId.required' => 'Please select a category.',
+                'categoryId.exists' => 'The selected category is invalid.',
+            ],
+        );
+
         $category = Category::findOrFail($request->input('categoryId'));
 
         $validated = $this->validateProduct($request, $category->name, true);
@@ -272,7 +294,26 @@ class ProductController extends Controller
             $rules['variants.*.images.*'] = ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:30720'];
         }
 
-        return $request->validate($rules);
+        $attributes = [
+            'title' => 'product name',
+            'description' => 'product description',
+            'categoryId' => 'category',
+
+            'variants.*.price' => 'variant price',
+            'variants.*.stock' => 'variant stock',
+
+            'variants.*.images' => 'variant images',
+            'variants.*.images.*' => 'product image',
+
+            'variants.*.deleteImages.*' => 'existing product image',
+        ];
+
+        // Category-specific attribute names
+        foreach ($this->getCategoryAttributes($categoryName) as $key => $label) {
+            $attributes["variants.*.attributes.{$key}"] = strtolower($label);
+        }
+
+        return $request->validate($rules, [], $attributes);
     }
 
     /*

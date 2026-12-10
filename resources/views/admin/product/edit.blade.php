@@ -27,7 +27,15 @@
     @endphp
 
     <div class="px-10 py-7">
-        <form action="{{ route('product#update', $product->id) }}" method="POST" enctype="multipart/form-data">
+        <form
+            action="{{ route('product#update', $product->id) }}"
+            method="POST"
+            enctype="multipart/form-data"
+            data-loading-form
+            data-loading-title="Updating product..."
+            data-loading-text="Please wait while we update your product."
+            data-loading-button="Updating..."
+        >
             @csrf
             @method ('PUT')
 
@@ -147,10 +155,20 @@
                         </button>
                     </div>
 
-                    {{-- Validation Summary --}}
-                    @if ($errors->any())
-                        <div class="p-3 mt-4 text-sm text-red-600 border border-red-200 rounded-lg bg-red-50">
-                            Please check the form fields and correct the validation errors.
+                    {{--Variant Validation Summary --}}
+                    @if ($errors->has('variants') || collect($errors->keys())->contains(fn($key) => str_starts_with($key, 'variants.')))
+                        <div class="p-4 mt-4 text-sm text-red-600 border border-red-200 rounded-lg bg-red-50">
+                            <p class="mb-2 font-semibold">Product variant validation errors:</p>
+
+                            <ul class="pl-5 space-y-1 list-disc">
+                                @foreach ($errors->getMessages() as $field => $messages)
+                                    @if (str_starts_with($field, 'variants.'))
+                                        @foreach ($messages as $message)
+                                            <li>{{ $message }}</li>
+                                        @endforeach
+                                    @endif
+                                @endforeach
+                            </ul>
                         </div>
                     @endif
 

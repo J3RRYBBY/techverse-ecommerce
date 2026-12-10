@@ -52,7 +52,15 @@
                     </div>
 
                     <!-- Body -->
-                    <form action="{{ route('category#create') }}" method="POST" enctype="multipart/form-data">
+                    <form
+                        action="{{ route('category#create') }}"
+                        method="POST"
+                        enctype="multipart/form-data"
+                        data-loading-form
+                        data-loading-title="Creating category..."
+                        data-loading-text="Please wait while we create your category."
+                        data-loading-button="Creating..."
+                    >
                         @csrf
 
                         <div class="p-6 space-y-5">
@@ -195,6 +203,9 @@
                                             id="delete-form-{{ $item->id }}"
                                             action="{{ route('category#delete', $item->id) }}"
                                             method="POST"
+                                            data-loading-form
+                                            data-loading-title="Deleting category..."
+                                            data-loading-text="Please wait while we delete this category."
                                         >
                                             @csrf
                                         </form>
@@ -238,7 +249,15 @@
                                     </div>
 
                                     <!-- Body -->
-                                    <form id="editForm" method="POST" enctype="multipart/form-data">
+                                    <form
+                                        id="editForm"
+                                        method="POST"
+                                        enctype="multipart/form-data"
+                                        data-loading-form
+                                        data-loading-title="Updating category..."
+                                        data-loading-text="Please wait while we update your category."
+                                        data-loading-button="Updating..."
+                                    >
                                         @csrf
 
                                         <div class="p-6 space-y-5">
@@ -390,10 +409,15 @@
                 icon: 'warning',
                 showCancelButton: true,
                 confirmButtonText: 'Yes, delete it!',
+                confirmButtonColor: '#a3e635',
                 cancelButtonText: 'Cancel',
             }).then((result) => {
                 if (result.isConfirmed) {
-                    document.getElementById(`delete-form-${id}`).submit();
+                    const form = document.getElementById(`delete-form-${id}`);
+
+                    if (form) {
+                        form.requestSubmit();
+                    }
                 }
             });
         }

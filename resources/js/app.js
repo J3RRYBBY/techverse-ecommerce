@@ -9,6 +9,7 @@ import './admin/create_category_dropdown';
 import './admin/product_image';
 import './admin/product_variant';
 import './user/product_details';
+import './admin/loading';
 
 window.Alpine = Alpine;
 

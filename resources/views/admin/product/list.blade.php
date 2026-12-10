@@ -139,6 +139,9 @@
                                             id="delete-form-{{ $product->id }}"
                                             action="{{ route('product#delete', $product->id) }}"
                                             method="POST"
+                                            data-loading-form
+                                            data-loading-title="Deleting product..."
+                                            data-loading-text="Please wait while we delete this product."
                                         >
                                             @csrf
                                         </form>
@@ -196,7 +199,11 @@
                 cancelButtonText: 'Cancel',
             }).then((result) => {
                 if (result.isConfirmed) {
-                    document.getElementById(`delete-form-${id}`).submit();
+                    const form = document.getElementById(`delete-form-${id}`);
+
+                    if (form) {
+                        form.requestSubmit();
+                    }
                 }
             });
         }
