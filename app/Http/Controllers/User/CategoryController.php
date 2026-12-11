@@ -10,7 +10,7 @@ class CategoryController extends Controller
 {
     public function category()
     {
-        $categories = Category::latest()->get();
+        $categories = Category::oldest()->get();
         return view('user.category', compact('categories'));
     }
 }
