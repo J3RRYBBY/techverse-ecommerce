@@ -18,7 +18,7 @@ class ProductController extends Controller
     public function home()
     {
         // Featured Categories
-        $categories = Category::latest()->take(4)->get();
+        $categories = Category::oldest()->take(4)->get();
 
         // Normal/latest products
         $products = Product::with(['variants.images'])
