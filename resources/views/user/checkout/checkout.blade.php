@@ -231,13 +231,23 @@
                         </div>
                     </div>
 
-                    <button
-                        type="submit"
-                        id="place-order-btn"
-                        class="w-full py-3 mt-6 text-sm font-medium rounded bg-lime-400"
-                    >
-                        Place Order
-                    </button>
+                    @if ($paymentMethods->isNotEmpty())
+                        <button
+                            type="submit"
+                            id="place-order-btn"
+                            class="w-full py-3 mt-6 text-sm font-medium rounded bg-lime-400"
+                        >
+                            Place Order
+                        </button>
+                    @else
+                        <button
+                            type="submit"
+                            disabled
+                            class="w-full py-3 mt-6 text-sm font-medium text-gray-500 bg-gray-200 rounded cursor-not-allowed"
+                        >
+                            Checkout Unavailable
+                        </button>
+                    @endif
                 </form>
             </div>
 
