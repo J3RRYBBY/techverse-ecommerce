@@ -511,7 +511,6 @@
 
                 const response = await fetch(`{{ url('/cart/remove') }}/${variantId}`, {
                     method: 'DELETE',
-
                     headers: {
                         Accept: 'application/json',
                         'X-CSRF-TOKEN': csrfToken,
@@ -522,17 +521,13 @@
 
                 if (response.status === 419) {
                     alert('Your session has expired.');
-
                     location.reload();
-
                     return;
                 }
 
                 if (!response.ok) {
                     const text = await response.text();
-
                     console.error('Remove cart error:', response.status, text);
-
                     return;
                 }
 
@@ -540,9 +535,7 @@
 
                 if (!contentType || !contentType.includes('application/json')) {
                     const text = await response.text();
-
                     console.error('Expected JSON but received:', text);
-
                     return;
                 }
 
@@ -558,18 +551,63 @@
 
                     if (data.cartCount > 0) {
                         cartCount.classList.remove('hidden');
-
                         cartCount.classList.add('flex');
                     } else {
                         cartCount.classList.add('hidden');
-
                         cartCount.classList.remove('flex');
                     }
 
                     // Refresh drawer contents
                     await loadCart();
+
+                    // Show notification
+
+                    if (data.cartCount === 0) {
+                        // Cart is empty
+                        Swal.fire({
+                            icon: 'info',
+                            title: 'Your Cart Is Empty',
+                            text: 'You have removed all items from your cart. Would you like to continue shopping?',
+                            showCancelButton: true,
+                            confirmButtonText: 'Continue Shopping',
+                            cancelButtonText: 'Go Home',
+                            confirmButtonColor: '#a3e635',
+                            cancelButtonColor: '#6b7280',
+                            reverseButtons: true,
+                            allowOutsideClick: false,
+                        }).then((result) => {
+                            if (result.isConfirmed) {
+                                window.location.href = '{{ route('user#productList') }}';
+                            } else if (result.dismiss === Swal.DismissReason.cancel) {
+                                window.location.href = '{{ route('user#home') }}';
+                            }
+                        });
+                    } else {
+                        // Cart still has items
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Cart Updated Successfully',
+                            text: 'Your cart has changed. You should review your updated order before checkout.',
+                            showCancelButton: true,
+                            confirmButtonText: 'Go to Checkout',
+                            cancelButtonText: 'Continue Shopping',
+                            confirmButtonColor: '#a3e635',
+                            cancelButtonColor: '#6b7280',
+                            reverseButtons: true,
+                            allowOutsideClick: false,
+                        }).then((result) => {
+                            if (result.isConfirmed) {
+                                window.location.href = '{{ route('user#checkout') }}';
+                            }
+                        });
+                    }
                 } else {
-                    alert(data.message ?? 'Could not remove item.');
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Unable to Remove Item',
+                        text: data.message ?? 'Could not remove item.',
+                        confirmButtonColor: '#a3e635',
+                    });
                 }
             } catch (error) {
                 console.error('Remove from cart error:', error);

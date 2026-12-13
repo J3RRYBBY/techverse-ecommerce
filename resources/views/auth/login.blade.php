@@ -53,9 +53,9 @@
                         @enderror
                     </div>
 
-                    <a href="" class="flex justify-end mt-3 text-sm text-blue-400">Forgot Password?</a>
+                    {{-- <a href="{{ route('password.request') }}" class="flex justify-end mt-3 text-sm text-blue-400">Forgot Password?</a> --}}
 
-                    <button class="w-full px-3 py-2.5 mt-3 text-sm text-black rounded-sm bg-lime-400">Sign Up</button>
+                    <button class="w-full px-3 py-2.5 mt-3 text-sm text-black rounded-sm bg-lime-400">Sign In</button>
                 </form>
 
                 <p class="flex flex-wrap items-baseline justify-center gap-2 mt-3 text-xs text-center">
